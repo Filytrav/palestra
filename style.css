@@ -1,4 +1,4 @@
-/* Palestra 2.3
+/* Palestra 3.0
    Il layout riprende l'anteprima della home (tema Apple-like): data, selettore Allenamento/Riposo,
    scheda riepilogo con punteggio, esercizi con bordo colorato, pasti a righe e barra in basso.
    I colori cambiano con il tema scelto in Storico, Dati (apple, dark, sport). */
@@ -402,7 +402,7 @@ body.theme-dark .btn.solid { background: var(--accent); }
 #timer .bar { position: absolute; left: 0; bottom: 0; height: 5px; background: #e9b824; }
 #toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 7; max-width: 90vw; padding: 10px 16px; border-radius: 14px; background: var(--toast); color: var(--on-toast); font-size: .95rem; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s; text-align: center; }
 #toast.show { opacity: 1; }
-.tabbar { position: fixed; inset: auto 0 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; background: var(--nav-bg); border-top: 1px solid var(--nav-line); padding: 8px 8px calc(2px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.tabbar { position: fixed; inset: auto 0 0 0; z-index: 5; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; background: var(--nav-bg); border-top: 1px solid var(--nav-line); padding: 8px 8px calc(2px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
 .tabbar button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 52px; padding: 2px 0 6px; border: 0; background: transparent; color: var(--muted); font-size: .72rem; font-weight: 700; }
 .tabbar .ico { width: 28px; height: 28px; border-radius: 50%; background: var(--dot); display: grid; place-items: center; }
 .tabbar svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -855,3 +855,64 @@ body.shape-piatte .big-btn { border: 0; background: var(--accsoft); }
 @media (max-height: 799px) { .wk-rings svg { width: 52px; height: 52px; } .rl { font-size: .78rem; gap: 2px; } .rl b { font-size: 1rem; } }
 @media (max-height: 799px) { .wk-rings svg { width: 46px; height: 46px; } }
 @media (max-height: 799px) { .rl { line-height: 1.15; } .wk-rings .rings { gap: 12px; } }
+
+/* ================= 3.0: Alimentazione ================= */
+.tabbar button { font-size: .68rem; }
+.btn.small { min-height: 38px; padding: 0 12px; font-size: .88rem; }
+.sheet.tall { max-height: 90dvh; max-height: 90vh; overflow-y: auto; }
+.sheet input:not([type=checkbox]):not([type=file]), .sheet select { width: 100%; margin: 4px 0; }
+.sheet .inline input, .sheet .inline select { width: auto; flex: 1; margin: 0; }
+.sheet .inline .field input { width: 100%; }
+.sheet-btns.one { grid-template-columns: 1fr; }
+.warnbox { background: var(--amber-soft); color: var(--amber); border-radius: 12px; padding: 8px 12px; font-weight: 700; }
+.chipsel { min-height: 40px; border-radius: 999px; border: 1px solid rgba(0, 0, 0, 0.12); background: var(--chip); font-weight: 700; padding: 0 12px; font-size: .92rem; }
+.pklist { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.pk { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--row); border: 1px solid var(--line); border-radius: 16px; padding: 8px 10px 8px 12px; }
+.pk.out { opacity: .65; }
+.pk.exp { border-color: var(--red); }
+.pk.soon { border-color: var(--amber); }
+.pkmain { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 2px 0; }
+.pkmain b { display: block; font-size: 1.02rem; font-weight: 800; }
+.pkmain small { display: block; color: var(--muted); font-weight: 600; font-size: .82rem; }
+.pkb { display: inline-block; font-style: normal; font-weight: 800; font-size: .78rem; margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: var(--line); }
+.pkb.exp { background: var(--red-soft); color: var(--red); }
+.pkb.soon { background: var(--amber-soft); color: var(--amber); }
+.pkb.out { background: var(--line); color: var(--muted); }
+.pkr { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.pkq { font-size: 1rem; font-weight: 800; white-space: nowrap; }
+.shopx small { display: block; color: var(--muted); font-weight: 600; font-size: .78rem; margin-top: 2px; }
+.shopx li { flex-wrap: wrap; }
+.tag { font-style: normal; font-size: .7rem; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--accsoft); color: var(--ink); }
+.mnote { color: var(--muted); font-weight: 600; font-size: .9rem; margin: 4px 2px 8px; }
+.de-meal .inline input { flex: 1; min-width: 0; }
+.de-time { max-width: 38%; }
+.de-item { border-top: 1px solid var(--line); padding: 8px 0; }
+.de-item .inline select { flex: 2; min-width: 0; }
+.de-item .inline .field { flex: 1; min-width: 84px; }
+.de-alt { margin: 6px 0 2px; align-items: center; }
+.de-addalt { width: 100%; margin-top: 6px; }
+.scanbox { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 40vh; margin: 8px 0; }
+.scanbox video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanline { position: absolute; left: 10%; right: 10%; top: 50%; height: 2px; background: var(--red); box-shadow: 0 0 8px var(--red); }
+.pkpack { margin: 4px 0; }
+.pkpack span:not(.field span) { font-weight: 800; }
+
+.alim input:not([type=checkbox]):not([type=file]), .alim select, .dedit input:not([type=checkbox]), .dedit select,
+#pkask input, #pkask select, #buyask input, #buyask select, #consask input, #sqtyask input, #foodask input, #foodask select, #scanask input:not([type=file]) {
+  height: 44px; border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); padding: 0 12px; font-size: 1rem; font-weight: 600; max-width: 100%; box-sizing: border-box; }
+.alim .dsearch, .alim input[type=search] { width: 100%; margin-bottom: 10px; }
+.alim .chipsel { height: 40px; }
+.alim .inline input, .alim .inline select { flex: 1; min-width: 0; }
+.alim .sel input, .alim .sel select { width: 100%; }
+.field input { height: 100% !important; border: 0 !important; background: transparent !important; text-align: center; }
+.shopx li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 10px; }
+.shopx li.nobox { grid-template-columns: 1fr auto; }
+.shopx .acts { grid-column: 2 / 4; display: flex; gap: 18px; }
+.shopx li.nobox .acts { grid-column: auto; }
+.shopx .q { text-align: right; }
+.shopx .nm { min-width: 0; }
+.sheet .sel span, .alim .sel span { display: block; font-size: .8rem; color: var(--muted); font-weight: 700; margin-top: 6px; }
+.dedit .de-meal > .inline { gap: 8px; }
+.dedit .de-meal > input { width: 100%; margin-top: 8px; }
+.alim .inline .sel { flex: 1; min-width: 0; }
+.alim input[type=date], #pkask input[type=date], #buyask input[type=date] { min-width: 0; width: 100%; }

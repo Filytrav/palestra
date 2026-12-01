@@ -3,7 +3,30 @@
 > **Nota: ad ogni aggiornamento della app, aggiornare questo file.**
 > Aggiungi in cima una nuova sezione con numero di versione, data e l'elenco di cosa è stato aggiunto, cambiato o corretto. Le versioni più recenti stanno in alto.
 
-Versione attuale: **2.3**
+Versione attuale: **3.0**
+
+---
+
+## Versione 3.0 (01/12/2026)
+
+Nuova sezione **Alimentazione** (scheda "Dispensa" nel menu in basso). Dieta, Spesa e tutto il resto restano come prima.
+
+- **Dispensa**: prodotti con nome, marca, quantità, unità (g, kg, ml, L, pezzi, confezioni), categoria, scadenza, posizione, note e codice a barre. Ricerca, filtri (in scadenza, esauriti, categoria), "Consumato" per sottrarre una quantità o segnare finito. Le scorte restano dopo la chiusura dell'app e sono nel backup.
+- **Lista intelligente**: scegli il periodo (da / a, oppure Oggi, 3 giorni, 7 giorni, fino a domenica). Per ogni alimento della dieta mostra quanto serve, quanto hai in dispensa e quanto comprare (serve − in casa), per categoria. Spunta gli acquisti, cambia le quantità, aggiungi articoli a mano senza duplicati, copia la lista.
+  - Un prodotto conta solo se lo colleghi a un alimento della dieta.
+  - Conversioni automatiche tra g e kg, ml e L. Per pezzi, confezioni o litri indica il peso di 1 unità in grammi, altrimenti non si convertono e te lo segnalo.
+  - Le alternative (carne, riso…) usano la scelta fatta in Dieta; i condimenti sono segnati come opzionali.
+- **Acquisti**: quando spunti un articolo, l'app chiede quanto ne hai preso e la scadenza e lo mette in dispensa solo dopo la tua conferma; si può sommare a uno già presente o "Solo spunta".
+- **Scansione del codice a barre**: Aggiungi prodotto → Scansiona. Legge il codice con la fotocamera, oppure da una foto, oppure lo scrivi a mano. Cerca il prodotto su Open Food Facts (gratuito, serve la connessione), mostra sempre una schermata di conferma e chiede quante confezioni hai (confezioni × contenuto). Se il prodotto non si trova o manca la rete, compili a mano con il codice già inserito. Se il codice è già in dispensa, avvisa e somma solo se confermi. Gestiti permesso negato, fotocamera assente e codice illeggibile.
+- **Dieta modificabile**: in Dieta c'è "Modifica la dieta": pasti, orari, alimenti, quantità, alternative, note, giorni di allenamento/riposo, nuovi alimenti. Gli obiettivi di calorie e macro del piano non cambiano; gli alimenti nuovi non hanno valori nutrizionali. Si può ripristinare la dieta originale.
+- **Scadenze**: elenco per urgenza.
+- Esporta in Excel: nuovo CSV della dispensa.
+
+Dipendenze e limiti
+- Il lettore di codici è una libreria locale (`zxing.min.js`, ZXing, Apache-2.0): va caricata sul GitHub insieme agli altri file.
+- Open Food Facts: gratuito, senza chiave; non ha tutti i prodotti.
+- Foto del prodotto e riconoscimento automatico: non fatti (decisione del 01/12/2026). Meal prep, calendario pasti e sottrazione degli ingredienti dopo un pasto: fase 3, non ancora fatti.
+- Sul telefono la fotocamera serve il permesso del browser. Non provata su un iPhone vero.
 
 ---
 

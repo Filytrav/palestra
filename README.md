@@ -49,3 +49,7 @@ Aspetto personalizzabile (5 stili settimana, 5 colori, densità, forme), obietti
 
 ## 2.3
 Stili della settimana e colori come nell'anteprima; Dati riordinato in sezioni.
+
+
+## 3.0
+Alimentazione: dispensa, lista intelligente, scansione barcode (Open Food Facts + ZXing in `zxing.min.js`), dieta modificabile.

@@ -1,8 +1,8 @@
 /* Service worker: rende l'app utilizzabile anche senza rete.
    Per i file dell'app prova prima la rete (così gli aggiornamenti arrivano subito)
    e usa la copia salvata solo se sei offline. */
-const CACHE = 'palestra-v2.3';
-const SHELL = ['./', 'index.html', 'style.css', 'data.js', 'charts.js', 'app.js', 'manifest.webmanifest',
+const CACHE = 'palestra-v3.0';
+const SHELL = ['./', 'index.html', 'style.css', 'data.js', 'charts.js', 'app.js', 'zxing.min.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

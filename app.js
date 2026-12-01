@@ -4,7 +4,7 @@
 const D = window.APP_DATA;
 const VZ = window.VZ;
 const KEY = 'palestra.v1';      // stessa chiave delle versioni precedenti: i dati si conservano
-const VERSION = '2.3';
+const VERSION = '3.0';
 
 /* ---------- utilità ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -64,6 +64,36 @@ function toVariants(s, ex, variants) {
 
 /* ---------- stato salvato nel telefono ---------- */
 const THEME_IDS = ['apple', 'dark', 'sport', 'oceano', 'forest'];
+/* ---------- 3.0: dati di Alimentazione (definiti prima del primo caricamento) ---------- */
+const UNITS = ['g', 'kg', 'ml', 'L', 'pezzi', 'confezioni'];
+const DIET0 = JSON.parse(JSON.stringify(D.diet));
+let customFoodIds = [];
+function cleanPantry(p) {
+  const n = v => { const x = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return isFinite(x) ? x : null; };
+  const q = n(p.qty);
+  return {
+    id: String(p.id), name: String(p.name || 'Prodotto').slice(0, 80), brand: String(p.brand || '').slice(0, 60),
+    qty: q == null ? 0 : Math.max(0, q), unit: UNITS.includes(p.unit) ? p.unit : 'g',
+    cat: D.cats.some(c => c[0] === p.cat) || p.cat === 'altro' ? p.cat : 'dispensa',
+    exp: /^\d{4}-\d{2}-\d{2}$/.test(p.exp || '') ? p.exp : '', loc: String(p.loc || '').slice(0, 60), note: String(p.note || '').slice(0, 200),
+    barcode: String(p.barcode || '').replace(/\D/g, '').slice(0, 14), fid: String(p.fid || ''),
+    gper: n(p.gper) > 0 ? n(p.gper) : null
+  };
+}
+function applyCustom(s) {
+  customFoodIds.forEach(id => { delete D.food[id]; });
+  customFoodIds = [];
+  Object.keys(s.foodCustom).forEach(id => {
+    const f = s.foodCustom[id];
+    if (f && typeof f.name === 'string' && !D.food[id]) { D.food[id] = { name: f.name.slice(0, 60), cat: f.cat || 'dispensa' }; customFoodIds.push(id); }
+  });
+  if (!D.cats.some(c => c[0] === 'altro')) D.cats.push(['altro', 'Altro']);
+  const dc = s.dietCustom;
+  const ok = dc && ['train', 'rest'].every(t => dc[t] && Array.isArray(dc[t].meals) && dc[t].meals.every(m => m && Array.isArray(m.items) && m.items.every(it => it && (it.food ? D.food[it.food] : Array.isArray(it.choices) && it.choices.every(c => D.food[c])))));
+  D.diet = ok ? dc : DIET0;
+  if (!ok) s.dietCustom = null;
+}
+
 const WEEK_DEFAULT = ['rest', 'train', 'rest', 'train', 'rest', 'train', 'rest'];
 
 function migrate(s) {
@@ -80,6 +110,13 @@ function migrate(s) {
   s.settings.weighDay = Number.isInteger(s.settings.weighDay) && s.settings.weighDay >= -1 && s.settings.weighDay <= 6 ? s.settings.weighDay : 5;
   s.settings.rem = Object.assign({ trainOn: true, train: '18:30', weighOn: true, weigh: '08:00', creaOn: false, crea: '09:00', mealsOn: false }, s.settings.rem);
   s.weekNotes = s.weekNotes && typeof s.weekNotes === 'object' ? s.weekNotes : {};
+  s.foodCustom = s.foodCustom && typeof s.foodCustom === 'object' ? s.foodCustom : {};
+  s.bcCache = s.bcCache && typeof s.bcCache === 'object' ? s.bcCache : {};
+  s.pantry = Array.isArray(s.pantry) ? s.pantry.filter(p => p && typeof p === 'object' && p.id).map(cleanPantry) : [];
+  s.shopx = Object.assign({ from: '', to: '', checked: {}, skip: {}, qty: {}, manual: [] }, s.shopx);
+  ['checked', 'skip', 'qty'].forEach(k => { if (!s.shopx[k] || typeof s.shopx[k] !== 'object') s.shopx[k] = {}; });
+  s.shopx.manual = (Array.isArray(s.shopx.manual) ? s.shopx.manual : []).filter(m => m && m.id && m.name);
+  applyCustom(s);
   s.shop = Object.assign({ bought: {}, have: {} }, s.shop);
   s.shop.bought ||= {}; s.shop.have ||= {};
   s.choices ||= {}; s.toppings ||= {}; s.days ||= {};
@@ -345,6 +382,7 @@ function mealCard(m, date) {
   return `<section class="meal-card${done ? ' done' : ''}${fl ? ' ' + fl : ''}">
     <div class="meal-head"><h3>${esc(m.name)}</h3><small>${m.time}</small>${check}</div>
     <ul class="items">${m.items.map(itemHtml).join('')}</ul>
+    ${m.note ? `<p class="mnote">${esc(m.note)}</p>` : ''}
     ${flags}
   </section>`;
 }
@@ -583,13 +621,15 @@ function renderSchedaBase() {
 
 /* ---------- schermata: Dieta ---------- */
 function renderDieta() {
+  if (ui.dietEdit) return renderDietEdit();
   const t = ui.dietView;
   const segBtn = (v, label) => `<button class="${t === v ? 'on' : ''}" data-act="dview" data-v="${v}" aria-pressed="${t === v}">${label}</button>`;
   return `<header class="top"><h1>Dieta</h1><p class="sub">${checkInfo()}</p></header>
     <div class="seg" role="group" aria-label="Tipo di giorno">${segBtn('train', 'Allenamento')}${segBtn('rest', 'Riposo')}</div>
     <p class="sub tight">Obiettivo: massa muscolare con meno grasso possibile, con pasti puliti e pochi grassi. Dove vedi una freccia puoi cambiare alimento.</p>
     ${D.diet[t].meals.map(m => mealCard(m, null)).join('')}
-    ${macrosHtml(t)}`;
+    ${macrosHtml(t)}
+    <div class="btns"><button class="btn" data-act="deedit">Modifica la dieta</button></div>`;
 }
 
 /* ---------- schermata: Spesa ---------- */
@@ -1762,7 +1802,7 @@ const A = {
     save(); render(true);
   },
   csv(el) {
-    const files = { serie: ['palestra-serie', csvSets], corpo: ['palestra-peso-misure', csvBody], pasti: ['palestra-pasti', csvMeals] };
+    const files = { serie: ['palestra-serie', csvSets], corpo: ['palestra-peso-misure', csvBody], pasti: ['palestra-pasti', csvMeals], dispensa: ['palestra-dispensa', csvPantry] };
     const f = files[el.dataset.v];
     if (!f) return;
     const out = f[1]();
@@ -1947,6 +1987,7 @@ document.addEventListener('input', e => { const el = e.target.closest('[data-inp
 let askEl = null, askPrev = null, askKind = null;
 function closeAsk() {
   const was = askKind;
+  if (was === 'scan') stopScan();
   if (askEl) { askEl.remove(); askEl = null; }
   askKind = null;
   if (askPrev && askPrev.focus) { try { askPrev.focus(); } catch (e) { /* niente */ } }
@@ -2827,7 +2868,8 @@ function secExcel() {
   return setCard(`<p class="sub tight">File CSV con il separatore punto e virgola e i decimali con la virgola, pronti da aprire in Excel.</p>
     <div class="btns"><button class="btn" data-act="csv" data-v="serie">Serie e allenamenti</button>
       <button class="btn" data-act="csv" data-v="corpo">Peso e misure</button>
-      <button class="btn" data-act="csv" data-v="pasti">Pasti e creatina</button></div>`);
+      <button class="btn" data-act="csv" data-v="pasti">Pasti e creatina</button>
+      <button class="btn" data-act="csv" data-v="dispensa">Dispensa</button></div>`);
 }
 function secBackup() {
   const z = dataSizeText();
@@ -2862,6 +2904,584 @@ function importCard() {
     <div class="btns"><label class="btn">Da file<input type="file" accept="application/json,.json" data-chg="wimport" hidden></label><button class="btn" data-act="wcodeask">Incolla un codice</button></div></section>`;
 }
 function renderScheda() { return renderSchedaBase() + importCard(); }
+
+/* ================= 3.0: Alimentazione (dieta modificabile, dispensa, lista intelligente, barcode) ================= */
+Object.assign(ui, { alimView: 'dispensa', pq: '', pf: 'tutti', pc: '', dietEdit: false, deType: 'train', scanMsg: '' });
+const U_MASS = { g: 1, kg: 1000 };
+const fmtQ = (q, u) => `${fmtN(Math.round(q * 100) / 100)} ${u}`;
+const gText = g => g >= 1000 ? `${fmtN(Math.round(g) / 1000)} kg` : `${fmtN(Math.round(g))} g`;
+const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const foodName = fid => (D.food[fid] ? D.food[fid].name : '');
+const pantryItem = id => S.pantry.find(p => p.id === id);
+const catLabel = cid => { const c = D.cats.find(x => x[0] === cid); return c ? c[1] : 'Altro'; };
+const catOpts = cur => D.cats.map(c => `<option value="${c[0]}"${c[0] === cur ? ' selected' : ''}>${c[1]}</option>`).join('');
+const unitOpts = cur => UNITS.map(u => `<option value="${u}"${u === cur ? ' selected' : ''}>${u}</option>`).join('');
+const foodOpts = (cur, none) => (none ? `<option value="">${none}</option>` : '') + Object.keys(D.food).sort((a, b) => D.food[a].name.localeCompare(D.food[b].name, 'it')).map(f => `<option value="${f}"${f === cur ? ' selected' : ''}>${esc(D.food[f].name)}</option>`).join('');
+const dtext = k => fromKey(k).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+const daysTo = k => Math.round((fromKey(k) - fromKey(todayKey())) / 86400000);
+
+/* ---- stato di una scorta ---- */
+function pkState(p) {
+  if (p.qty <= 0) return 'out';
+  if (p.exp) { const d = daysTo(p.exp); if (d < 0) return 'exp'; if (d <= 3) return 'soon'; }
+  return 'ok';
+}
+function pkBadge(p) {
+  const s = pkState(p);
+  if (s === 'out') return 'Esaurito';
+  if (!p.exp) return '';
+  const d = daysTo(p.exp);
+  return d < 0 ? `Scaduto il ${dtext(p.exp)}` : d === 0 ? 'Scade oggi' : d === 1 ? 'Scade domani' : `Scade il ${dtext(p.exp)} (tra ${d} gg)`;
+}
+
+/* ---- scorte di un alimento della dieta ---- */
+function stockOf(fid) {
+  const r = { g: 0, pz: 0, any: false, unconv: [] };
+  S.pantry.forEach(p => {
+    if (p.fid !== fid || p.qty <= 0) return;
+    r.any = true;
+    const pieces = p.unit === 'pezzi' || p.unit === 'confezioni';
+    if (U_MASS[p.unit]) r.g += p.qty * U_MASS[p.unit];
+    else if (p.gper > 0) r.g += p.qty * p.gper;
+    else if (!pieces) r.unconv.push(`${fmtQ(p.qty, p.unit)} di ${p.name}`);
+    if (pieces) { r.pz += p.qty; if (!(p.gper > 0)) r.unconv.push(`${fmtQ(p.qty, p.unit)} di ${p.name}`); }
+  });
+  return r;
+}
+
+/* ---- fabbisogno della dieta in un periodo ---- */
+function needForRange(from, to) {
+  const tot = {};
+  const add = (fid, g, pz, qb, kind) => {
+    if (!D.food[fid]) return;
+    const t = tot[fid] || (tot[fid] = { g: 0, pz: 0, qb: false, req: 0, opt: 0, alt: false });
+    t.g += g || 0; t.pz += pz || 0; if (qb) t.qb = true;
+    if (kind === 'top') t.opt++; else t.req++;
+    if (kind === 'alt') t.alt = true;
+  };
+  let k = from, n = 0;
+  while (k <= to && n++ < 62) {
+    const rec = S.days[k];
+    const forced = rec && (rec.type === 'train' || rec.type === 'rest');
+    if (forced || S.week[wdIndex(fromKey(k))] !== 'off') {
+      D.diet[dayType(k)].meals.forEach(m => m.items.forEach(it => {
+        add(itemFood(it), it.g, 0, false, it.choices ? 'alt' : 'req');
+        const tp = itemTopping(it), ex = tp && D.toppings[tp] && D.toppings[tp].extra;
+        if (ex) add(ex.food, 0, ex.pz, ex.qb, 'top');
+      }));
+    }
+    k = addDays(k, 1);
+  }
+  return tot;
+}
+function shopRange() {
+  const sx = S.shopx, t = todayKey();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(sx.from) || !/^\d{4}-\d{2}-\d{2}$/.test(sx.to) || sx.to < t || sx.from > sx.to) { sx.from = t; sx.to = addDays(t, 6); }
+  return [sx.from, sx.to];
+}
+function shopRows() {
+  const [from, to] = shopRange(), sx = S.shopx, tot = needForRange(from, to);
+  return Object.keys(tot).map(fid => {
+    const t = tot[fid], st = stockOf(fid);
+    let buyG = Math.max(0, t.g - st.g), buyPz = Math.max(0, t.pz - st.pz);
+    const qbOnly = !t.g && !t.pz;
+    const covered = qbOnly ? st.any : (buyG <= 0 && buyPz <= 0);
+    if (sx.qty[fid] != null && !covered) { if (t.g || !t.pz) buyG = sx.qty[fid]; else buyPz = sx.qty[fid]; }
+    return { fid, name: foodName(fid), cat: D.food[fid].cat, t, st, buyG, buyPz, qbOnly, covered };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'it'));
+}
+function buyText(r) {
+  const parts = [];
+  if (r.buyG > 0) parts.push(gText(r.buyG));
+  if (r.buyPz > 0) parts.push(`${fmtN(r.buyPz)} ${r.buyPz > 1 ? 'scatolette' : 'scatoletta'}`);
+  return parts.length ? parts.join(' + ') : 'q.b.';
+}
+function needText(r) {
+  const parts = [];
+  if (r.t.g) parts.push(gText(r.t.g));
+  if (r.t.pz) parts.push(`${fmtN(r.t.pz)} ${r.t.pz > 1 ? 'scatolette' : 'scatoletta'}`);
+  return parts.length ? parts.join(' + ') : 'q.b.';
+}
+function haveText(r) {
+  const parts = [];
+  if (r.st.g) parts.push(gText(r.st.g));
+  if (r.st.pz) parts.push(`${fmtN(r.st.pz)} pz`);
+  return parts.length ? parts.join(' + ') : 'niente';
+}
+
+/* ---- dispensa ---- */
+function pkRows() {
+  const q = normTxt(ui.pq);
+  let list = S.pantry.filter(p => !q || normTxt(`${p.name} ${p.brand} ${p.loc} ${p.note} ${p.barcode}`).includes(q));
+  if (ui.pf === 'scad') list = list.filter(p => ['exp', 'soon'].includes(pkState(p)));
+  else if (ui.pf === 'esaur') list = list.filter(p => pkState(p) === 'out');
+  if (ui.pc) list = list.filter(p => p.cat === ui.pc);
+  list.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  if (!S.pantry.length) return '<p class="empty">La dispensa è vuota. Aggiungi quello che hai in casa: poi la lista della spesa comprerà solo la differenza.</p>';
+  if (!list.length) return '<p class="empty">Nessun prodotto con questi filtri.</p>';
+  return `<ul class="pklist">${list.map(p => {
+    const st = pkState(p), b = pkBadge(p);
+    return `<li class="pk ${st}"><button class="pkmain" data-act="pkedit" data-id="${p.id}" aria-label="Modifica ${esc(p.name)}"><b>${esc(p.name)}</b><small>${esc([p.brand, catLabel(p.cat), p.loc].filter(Boolean).join(' · '))}</small>${b ? `<em class="pkb ${st}">${esc(b)}</em>` : ''}</button>
+      <div class="pkr"><b class="pkq">${esc(fmtQ(p.qty, p.unit))}</b><button class="btn small" data-act="pkcons" data-id="${p.id}"${p.qty <= 0 ? ' disabled' : ''}>Consumato</button></div></li>`;
+  }).join('')}</ul>`;
+}
+function renderDispensa() {
+  const fb = (v, l) => `<button class="chip${ui.pf === v ? ' on' : ''}" data-act="pkfilter" data-v="${v}" aria-pressed="${ui.pf === v}">${l}</button>`;
+  const nOut = S.pantry.filter(p => pkState(p) === 'out').length, nSoon = S.pantry.filter(p => ['exp', 'soon'].includes(pkState(p))).length;
+  return `<div class="btns"><button class="btn solid" data-act="pkadd">Aggiungi prodotto</button></div>
+    <input type="search" class="dsearch" data-inp="pksearch" value="${esc(ui.pq)}" placeholder="Cerca in dispensa" aria-label="Cerca in dispensa">
+    <div class="chips">${fb('tutti', 'Tutti')}${fb('scad', `In scadenza${nSoon ? ' (' + nSoon + ')' : ''}`)}${fb('esaur', `Esauriti${nOut ? ' (' + nOut + ')' : ''}`)}
+      <select class="chipsel" data-chg="pkcat" aria-label="Categoria"><option value="">Tutte le categorie</option>${catOpts(ui.pc)}</select></div>
+    <div id="pklist">${pkRows()}</div>
+    <p class="sub tight">La dispensa sono le scorte vere, non la dieta. Per far contare un prodotto nella lista della spesa, collegalo a un alimento della dieta.</p>`;
+}
+function renderScadenze() {
+  const items = S.pantry.filter(p => p.exp && p.qty > 0).sort((a, b) => (a.exp < b.exp ? -1 : 1));
+  if (!items.length) return '<p class="empty">Nessun prodotto con una scadenza. Aggiungila quando inserisci o modifichi un prodotto.</p>';
+  const grp = [['Scaduti', p => daysTo(p.exp) < 0], ['Entro 3 giorni', p => daysTo(p.exp) >= 0 && daysTo(p.exp) <= 3], ['Entro 7 giorni', p => daysTo(p.exp) > 3 && daysTo(p.exp) <= 7], ['Entro 30 giorni', p => daysTo(p.exp) > 7 && daysTo(p.exp) <= 30], ['Più avanti', p => daysTo(p.exp) > 30]];
+  return grp.map(([l, f]) => { const l2 = items.filter(f); return l2.length ? `<section class="shop"><h2>${l}</h2><ul class="pklist">${l2.map(p => `<li class="pk ${pkState(p)}"><button class="pkmain" data-act="pkedit" data-id="${p.id}"><b>${esc(p.name)}</b><em class="pkb ${pkState(p)}">${esc(pkBadge(p))}</em></button><div class="pkr"><b class="pkq">${esc(fmtQ(p.qty, p.unit))}</b><button class="btn small" data-act="pkcons" data-id="${p.id}">Consumato</button></div></li>`).join('')}</ul></section>` : ''; }).join('');
+}
+
+/* ---- scheda prodotto (aggiungi / modifica / conferma dopo la scansione) ---- */
+function guessCat(text) {
+  const t = normTxt(text);
+  if (/fish|pesce|tonno|tuna|salmon|salmone|merluzzo/.test(t)) return 'pesce';
+  if (/egg|uova|uovo|salum|prosciutto|ham|cured|affettat|bresaola|tacchino/.test(t)) return 'uova';
+  if (/meat|carne|poultry|chicken|pollo|manzo|maiale|hamburger|bovin/.test(t)) return 'carne';
+  if (/fruit|vegetable|frutta|verdur|legume|insalata|banan|mela/.test(t)) return 'frutta';
+  if (/bread|pane|bakery|panino|focaccia/.test(t)) return 'pane';
+  return 'dispensa';
+}
+function guessFid(name) {
+  const t = ' ' + normTxt(name) + ' ';
+  let best = '', len = 0;
+  Object.keys(D.food).forEach(f => { const n = normTxt(D.food[f].name); if (n && t.includes(' ' + n + ' ') && n.length > len) { best = f; len = n.length; } });
+  return best;
+}
+function pkForm(d, isNew) {
+  const pack = d.pack;
+  return `<div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="pkt"><h2 id="pkt">${isNew ? 'Nuovo prodotto' : 'Modifica prodotto'}</h2>
+    ${d.banner ? `<p class="sub tight warnbox">${esc(d.banner)}</p>` : ''}
+    <input id="pk-name" value="${esc(d.name || '')}" placeholder="Nome del prodotto" aria-label="Nome del prodotto" autocomplete="off">
+    <input id="pk-brand" value="${esc(d.brand || '')}" placeholder="Marca (facoltativa)" aria-label="Marca">
+    ${pack ? `<div class="inline pkpack"><label class="field"><input id="pk-n" inputmode="decimal" value="${esc(String(pack.n))}" data-inp="pkpack" aria-label="Numero di confezioni"><span>conf.</span></label><span>×</span><label class="field"><input id="pk-c" inputmode="decimal" value="${esc(String(pack.c))}" data-inp="pkpack" aria-label="Contenuto di una confezione"><span>${esc(pack.u)}</span></label></div>` : ''}
+    <div class="inline"><label class="field"><input id="pk-qty" inputmode="decimal" value="${d.qty != null ? esc(fmtN(d.qty)) : ''}" placeholder="Quantità" aria-label="Quantità disponibile"><span></span></label>
+      <select id="pk-unit" aria-label="Unità">${unitOpts(d.unit || 'g')}</select></div>
+    <label class="sel"><span>Categoria</span><select id="pk-cat">${catOpts(d.cat || 'dispensa')}</select></label>
+    <label class="sel"><span>Scadenza (facoltativa)</span><input id="pk-exp" type="date" value="${esc(d.exp || '')}"></label>
+    <label class="sel"><span>Corrisponde a un alimento della dieta?${d.fidHint ? ' (suggerito, controlla)' : ''}</span><select id="pk-fid">${foodOpts(d.fid || '', 'Nessuno')}</select></label>
+    <label class="sel"><span>Peso di 1 unità in grammi (facoltativo)</span><input id="pk-gper" inputmode="decimal" value="${d.gper ? esc(fmtN(d.gper)) : ''}" placeholder="es. 150 per 1 pezzo" aria-label="Grammi per unità"></label>
+    <input id="pk-loc" value="${esc(d.loc || '')}" placeholder="Dove lo tieni (facoltativo)" aria-label="Posizione">
+    <input id="pk-note" value="${esc(d.note || '')}" placeholder="Note (facoltative)" aria-label="Note">
+    <input id="pk-bc" inputmode="numeric" value="${esc(d.barcode || '')}" placeholder="Codice a barre (facoltativo)" aria-label="Codice a barre">
+    <div class="sheet-btns"><button class="btn solid" data-act="pksave">Salva</button><button class="btn" data-act="pkcancel">Annulla</button>
+      ${isNew ? '' : '<button class="btn danger" data-act="pkdel">Elimina</button>'}</div></div>`;
+}
+function openPk(d, isNew) { ui.pkEdit = isNew ? null : d.id; ui.pkSrc = d.src || null; openAsk('pk', pkForm(d, isNew)); }
+function readPk() {
+  const g = id => $('#' + id, askEl).value.trim();
+  return { name: g('pk-name'), brand: g('pk-brand'), qty: num(g('pk-qty')), unit: g('pk-unit'), cat: g('pk-cat'), exp: g('pk-exp'), fid: g('pk-fid'), gper: num(g('pk-gper')), loc: g('pk-loc'), note: g('pk-note'), barcode: g('pk-bc').replace(/\D/g, '') };
+}
+function mergeQty(p, qty, unit) {
+  const f = U_MASS[p.unit] && U_MASS[unit] ? U_MASS[unit] / U_MASS[p.unit] : (p.unit === unit ? 1 : null);
+  if (f == null) return false;
+  p.qty = Math.round((p.qty + qty * f) * 1000) / 1000; return true;
+}
+function rememberBarcode(p) {
+  if (!p.barcode) return;
+  S.bcCache[p.barcode] = { name: p.name, brand: p.brand, cat: p.cat, fid: p.fid, unit: p.unit, gper: p.gper };
+  const ks = Object.keys(S.bcCache); if (ks.length > 300) delete S.bcCache[ks[0]];
+}
+
+/* ---- lista intelligente ---- */
+function renderLista() {
+  const [from, to] = shopRange(), sx = S.shopx, rows = shopRows();
+  const todo = rows.filter(r => !r.covered && !sx.skip[r.fid] && !sx.checked[r.fid]);
+  const done = Object.keys(sx.checked).filter(fid => rows.some(r => r.fid === fid)).map(fid => ({ fid, ...sx.checked[fid] }));
+  const cov = rows.filter(r => (r.covered || sx.skip[r.fid]) && !sx.checked[r.fid]);
+  const rowHtml = r => `<li><button class="box" data-act="sbuy" data-id="${r.fid}" aria-pressed="false" aria-label="Preso: ${esc(r.name)}"></button>
+    <span class="nm">${esc(r.name)}${r.t.alt ? ' <i class="tag">alternativa scelta</i>' : ''}${r.t.opt && !r.t.req ? ' <i class="tag">opzionale</i>' : ''}<small>Serve ${needText(r)} · in casa ${haveText(r)}${r.st.unconv.length ? ` · non convertibile: ${esc(r.st.unconv.join(', '))}` : ''}</small></span>
+    <b class="q">${buyText(r)}</b><span class="acts"><button class="lnk" data-act="sqty" data-id="${r.fid}">Cambia quantità</button><button class="lnk" data-act="sskip" data-id="${r.fid}">Ho già</button></span></li>`;
+  const groups = D.cats.map(([cid, l]) => ({ l, items: todo.filter(r => r.cat === cid) })).filter(g => g.items.length);
+  const man = sx.manual;
+  const nBuy = todo.length + man.filter(m => !m.done).length;
+  const pre = (v, l) => `<button class="chip" data-act="sxpre" data-v="${v}">${l}</button>`;
+  return `<section class="card"><h2>Periodo</h2>
+      <div class="inline"><label class="sel"><span>Dal</span><input type="date" data-chg="sxfrom" value="${from}"></label><label class="sel"><span>Al</span><input type="date" data-chg="sxto" value="${to}"></label></div>
+      <div class="chips">${pre('oggi', 'Oggi')}${pre('3', '3 giorni')}${pre('7', '7 giorni')}${pre('sett', 'Fino a domenica')}</div>
+      <p class="sub tight">${nBuy ? `Da comprare: ${nBuy} ${nBuy === 1 ? 'articolo' : 'articoli'}.` : 'Non devi comprare niente per questo periodo.'} Quantità = serve − in dispensa. Giorni A/R e scelte come in Dieta e Spesa.</p></section>
+    ${groups.map(g => `<section class="shop"><h2>${g.l}</h2><ul class="list shopx">${g.items.map(rowHtml).join('')}</ul></section>`).join('')}
+    <section class="shop"><h2>Aggiunti a mano</h2><ul class="list shopx">${man.map(m => `<li class="${m.done ? 'got' : ''}"><button class="box" data-act="smdone" data-id="${m.id}" aria-pressed="${!!m.done}" aria-label="Preso: ${esc(m.name)}"></button><span class="nm">${esc(m.name)}</span><b class="q">${m.qty ? esc(fmtQ(m.qty, m.unit)) : ''}</b><span class="acts"><button class="lnk" data-act="smdel" data-id="${m.id}">Togli</button></span></li>`).join('') || '<li class="nobox"><span class="nm sub">Niente.</span></li>'}</ul>
+      <div class="inline"><input id="sm-name" placeholder="Aggiungi un articolo" aria-label="Nome articolo"><label class="field"><input id="sm-qty" inputmode="decimal" placeholder="Qtà" aria-label="Quantità"><span></span></label><select id="sm-unit" aria-label="Unità">${unitOpts('pezzi')}</select></div>
+      <div class="btns"><button class="btn" data-act="smadd">Aggiungi</button></div></section>
+    ${done.length ? `<section class="shop"><h2>Presi</h2><ul class="list shopx">${done.map(r => `<li class="got"><button class="box" data-act="sbuy" data-id="${r.fid}" aria-pressed="true" aria-label="Rimetti: ${esc(r.name)}"></button><span class="nm">${esc(r.name)}</span><b class="q">${esc(r.text)}</b></li>`).join('')}</ul></section>` : ''}
+    ${cov.length ? `<section class="shop"><h2>Coperti dalla dispensa o già in casa</h2><ul class="list shopx">${cov.map(r => `<li class="nobox"><span class="nm">${esc(r.name)}<small>Serve ${needText(r)} · in casa ${haveText(r)}</small></span><button class="lnk" data-act="sskip" data-id="${r.fid}">${sx.skip[r.fid] ? 'Rimetti in lista' : ''}</button></li>`).join('')}</ul></section>` : ''}
+    <div class="btns"><button class="btn solid" data-act="scopy">Copia la lista</button><button class="btn" data-act="sclear">Azzera le spunte</button></div>`;
+}
+
+/* ---- schermata Alimentazione ---- */
+function renderAlim() {
+  const v = ui.alimView, b = (id, l) => `<button class="${v === id ? 'on' : ''}" data-act="alimv" data-v="${id}" aria-pressed="${v === id}">${l}</button>`;
+  const body = v === 'lista' ? renderLista() : v === 'scad' ? renderScadenze() : renderDispensa();
+  return `<div class="alim"><header class="top"><h1>Alimentazione</h1><p class="sub">Dispensa, lista della spesa intelligente e scadenze.</p></header>
+    <div class="seg three" role="group" aria-label="Sezioni">${b('dispensa', 'Dispensa')}${b('lista', 'Lista')}${b('scad', 'Scadenze')}</div>${body}</div>`;
+}
+screens.alim = renderAlim;
+
+/* ---- editor della dieta ---- */
+function ensureCustom() {
+  if (!S.dietCustom) { S.dietCustom = JSON.parse(JSON.stringify(DIET0)); D.diet = S.dietCustom; }
+}
+function renderDietEdit() {
+  const t = ui.deType, dd = D.diet[t];
+  const seg = (v, l) => `<button class="${t === v ? 'on' : ''}" data-act="detype" data-v="${v}" aria-pressed="${t === v}">${l}</button>`;
+  const lab = { train: 'allenamento', rest: 'riposo', off: 'escluso' }, sym = { train: 'A', rest: 'R', off: '–' };
+  const wk = S.week.map((x, i) => `<button class="wd t-${x}" data-act="wk" data-i="${i}" aria-label="${DAYS_FULL[i]}: ${lab[x] || 'escluso'}"><span class="dn">${DAYS[i]}</span><span class="st">${sym[x] || '–'}</span></button>`).join('');
+  const meals = dd.meals.map((m, mi) => `<section class="card de-meal"><div class="inline"><input data-chg="dm" data-f="name" data-mi="${mi}" value="${esc(m.name)}" aria-label="Nome del pasto"><input class="de-time" data-chg="dm" data-f="time" data-mi="${mi}" value="${esc(m.time || '')}" placeholder="Orario" aria-label="Orario"></div>
+    ${m.items.map((it, ii) => { const ch = it.choices || null, main = ch ? ch[0] : it.food;
+      return `<div class="de-item"><div class="inline"><select data-chg="di" data-f="food" data-mi="${mi}" data-ii="${ii}" aria-label="Alimento">${foodOpts(main)}<option value="__new">＋ Nuovo alimento…</option></select>
+        <label class="field"><input data-chg="di" data-f="g" data-mi="${mi}" data-ii="${ii}" inputmode="decimal" value="${it.g}" aria-label="Quantità in grammi"><span>g</span></label>
+        <button class="lnk danger" data-act="didel" data-mi="${mi}" data-ii="${ii}" aria-label="Togli ${esc(foodName(main))}">Togli</button></div>
+        ${ch ? `<div class="chips de-alt"><span class="sub">Alternative:</span>${ch.slice(1).map((c, ai) => `<button class="chip" data-act="dialtdel" data-mi="${mi}" data-ii="${ii}" data-ai="${ai + 1}" aria-label="Togli alternativa ${esc(foodName(c))}">${esc(foodName(c))} ✕</button>`).join('')}</div>` : ''}
+        <select class="de-addalt" data-chg="dialt" data-mi="${mi}" data-ii="${ii}" aria-label="Aggiungi alternativa"><option value="">＋ Aggiungi alternativa…</option>${foodOpts('', '').replace(/^/, '')}</select></div>`; }).join('')}
+    <div class="btns"><button class="btn" data-act="diadd" data-mi="${mi}">Aggiungi alimento</button><button class="btn danger" data-act="mdel" data-mi="${mi}">Elimina pasto</button></div>
+    <input data-chg="dm" data-f="note" data-mi="${mi}" value="${esc(m.note || '')}" placeholder="Note del pasto (facoltative)" aria-label="Note del pasto"></section>`).join('');
+  return `<div class="dedit"><div class="subhead"><button class="back" data-act="deback" aria-label="Torna alla dieta">${svg(ICON.back)}</button><h1 class="date">Modifica la dieta</h1></div>
+    <div class="seg" role="group" aria-label="Tipo di giorno">${seg('train', 'Allenamento')}${seg('rest', 'Riposo')}</div>
+    <p class="sub tight">Cosa mangiare e quanto: le quantità sono solo quelle che scrivi tu. Obiettivi di calorie e macro del piano non cambiano. Gli alimenti nuovi non hanno valori nutrizionali, quindi le stime li contano come zero.</p>
+    <section class="card"><h2>Giorni della settimana</h2><div class="week" role="group" aria-label="Settimana">${wk}</div><p class="legend">A allenamento, R riposo, il trattino esclude il giorno dalla spesa.</p></section>
+    ${meals}
+    <div class="btns"><button class="btn solid" data-act="madd">Aggiungi pasto</button><button class="btn" data-act="foodnew">Nuovo alimento</button></div>
+    ${S.dietCustom ? '<div class="btns"><button class="btn danger" data-act="derestore">Ripristina la dieta originale</button></div>' : ''}</div>`;
+}
+const dedit = el => { const t = ui.deType; ensureCustom(); return [D.diet[t], +el.dataset.mi, +el.dataset.ii]; };
+function foodSheet(ctx) {
+  ui.foodCtx = ctx || null;
+  openAsk('food', `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fdt"><h2 id="fdt">Nuovo alimento</h2>
+    <input id="fd-name" placeholder="Nome dell'alimento" aria-label="Nome dell'alimento" autocomplete="off">
+    <label class="sel"><span>Categoria</span><select id="fd-cat">${catOpts('dispensa')}</select></label>
+    <div class="sheet-btns"><button class="btn solid" data-act="foodsave">Aggiungi</button><button class="btn" data-act="swclose">Annulla</button></div></div>`);
+}
+
+/* ---- barcode ---- */
+const SCAN = { stream: null, timer: 0, on: false, det: null, reader: null, hints: null };
+function loadZX() {
+  return new Promise((res, rej) => {
+    if (window.ZXing) return res(window.ZXing);
+    const s = document.createElement('script'); s.src = 'zxing.min.js';
+    s.onload = () => (window.ZXing ? res(window.ZXing) : rej(new Error('zx'))); s.onerror = () => rej(new Error('zx'));
+    document.head.appendChild(s);
+  });
+}
+function stopScan() {
+  SCAN.on = false; clearTimeout(SCAN.timer);
+  if (SCAN.stream) { SCAN.stream.getTracks().forEach(t => t.stop()); SCAN.stream = null; }
+  const v = $('#scv'); if (v) { try { v.pause(); v.srcObject = null; } catch (e) { /* niente */ } }
+}
+function scanMsg(t, bad) { const e = $('#scmsg'); if (e) { e.textContent = t; e.classList.toggle('warn', !!bad); } }
+function scanSheet() {
+  openAsk('scan', `<div class="sheet tall scan" role="dialog" aria-modal="true" aria-labelledby="sct"><h2 id="sct">Scansiona il codice a barre</h2>
+    <div class="scanbox"><video id="scv" playsinline muted autoplay></video><i class="scanline"></i></div>
+    <p id="scmsg" class="sub tight" role="status">Avvio della fotocamera…</p>
+    <div class="inline"><input id="sc-code" inputmode="numeric" placeholder="Oppure scrivi il codice" aria-label="Codice a barre"><button class="btn solid" data-act="sccode">Cerca</button></div>
+    <div class="sheet-btns"><label class="btn">Da foto<input type="file" accept="image/*" capture="environment" data-chg="scphoto" hidden></label><button class="btn" data-act="scclose">Annulla</button></div></div>`);
+  startScan();
+}
+async function startScan() {
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return scanMsg('La fotocamera non è disponibile qui (serve HTTPS e un browser recente). Usa "Da foto" o scrivi il codice.', true);
+  try {
+    SCAN.stream = await md.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  } catch (e) {
+    const n = e && e.name;
+    return scanMsg(n === 'NotAllowedError' || n === 'SecurityError' ? 'Permesso alla fotocamera negato. Consentilo dalle impostazioni del browser, oppure usa "Da foto" o scrivi il codice.' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Nessuna fotocamera trovata. Usa "Da foto" o scrivi il codice.' : 'Non riesco ad aprire la fotocamera. Usa "Da foto" o scrivi il codice.', true);
+  }
+  const v = $('#scv');
+  if (!v || !askEl || askKind !== 'scan') return stopScan();
+  v.srcObject = SCAN.stream; v.muted = true;
+  try { await v.play(); } catch (e) { /* alcuni browser avviano da soli */ }
+  SCAN.on = true; scanMsg('Inquadra il codice a barre, ben illuminato e fermo.');
+  try {
+    if ('BarcodeDetector' in window) SCAN.det = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+  } catch (e) { SCAN.det = null; }
+  if (!SCAN.det) { try { await loadZX(); } catch (e) { return scanMsg('Lettore di codici non caricato (serve la connessione la prima volta). Scrivi il codice a mano.', true); } }
+  scanLoop();
+}
+function zxReader() {
+  if (!SCAN.reader) {
+    const Z = window.ZXing, h = new Map();
+    h.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+    h.set(Z.DecodeHintType.TRY_HARDER, true);
+    SCAN.reader = new Z.MultiFormatReader(); SCAN.hints = h;
+  }
+  return SCAN.reader;
+}
+function zxDecode(canvas) {
+  const Z = window.ZXing, r = zxReader();
+  try { return r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas))), SCAN.hints).getText(); } catch (e) { return null; }
+}
+async function scanLoop() {
+  if (!SCAN.on) return;
+  const v = $('#scv');
+  if (!v) return stopScan();
+  let code = null;
+  try {
+    if (v.readyState >= 2 && v.videoWidth) {
+      if (SCAN.det) { const r = await SCAN.det.detect(v); if (r && r.length) code = r[0].rawValue; }
+      else {
+        const c = document.createElement('canvas'), sc = Math.min(1, 1000 / v.videoWidth);
+        c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); code = zxDecode(c);
+      }
+    }
+  } catch (e) { code = null; }
+  if (code && SCAN.on) return gotCode(code);
+  SCAN.timer = setTimeout(scanLoop, 220);
+}
+async function decodePhoto(file) {
+  scanMsg('Leggo la foto…');
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch (e) {
+    bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }).catch(() => null);
+  }
+  if (!bmp) return scanMsg('Non riesco ad aprire la foto.', true);
+  try { await loadZX(); } catch (e) { return scanMsg('Lettore di codici non caricato (serve la connessione la prima volta). Scrivi il codice a mano.', true); }
+  const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+  for (const maxw of [1600, 1000, 700]) {
+    const sc = Math.min(1, maxw / w0), c = document.createElement('canvas');
+    c.width = Math.round(w0 * sc); c.height = Math.round(h0 * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const code = zxDecode(c); if (code) return gotCode(code);
+  }
+  scanMsg('Codice non letto. Avvicinati, evita i riflessi, oppure scrivilo a mano.', true);
+}
+function validCode(c) {
+  c = String(c || '').replace(/\D/g, '');
+  if (![8, 12, 13, 14].includes(c.length)) return '';
+  return c;
+}
+async function gotCode(raw) {
+  const code = validCode(raw);
+  if (!code) { if (SCAN.on) { scanMsg('Codice non valido: riprova.', true); SCAN.timer = setTimeout(scanLoop, 600); } else scanMsg('Il codice deve avere 8, 12 o 13 cifre.', true); return; }
+  stopScan();
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* niente */ }
+  scanMsg(`Codice ${code}: cerco il prodotto…`);
+  const d = await lookupProduct(code);
+  if (!askEl || askKind !== 'scan') return;
+  closeAsk(); openPk(d, true);
+}
+function packFrom(o) {
+  let c = parseFloat(o.product_quantity), u = String(o.product_quantity_unit || '').toLowerCase();
+  if (!(c > 0)) { const m = /([\d.,]+)\s*(kg|g|l|cl|ml)\b/i.exec(o.quantity || ''); if (m) { c = parseFloat(m[1].replace(',', '.')); u = m[2].toLowerCase(); } }
+  if (!(c > 0)) return null;
+  if (u === 'kg') { c *= 1000; u = 'g'; } else if (u === 'l') { c *= 1000; u = 'ml'; } else if (u === 'cl') { c *= 10; u = 'ml'; }
+  if (u !== 'g' && u !== 'ml') return null;
+  return { n: 1, c: Math.round(c * 100) / 100, u };
+}
+async function lookupProduct(code) {
+  const own = S.pantry.find(p => p.barcode === code), ch = S.bcCache[code];
+  if (own || ch) {
+    const b = own || ch;
+    return { name: b.name, brand: b.brand, cat: b.cat, fid: b.fid, unit: b.unit, gper: b.gper, barcode: code, qty: 1, src: 'own',
+      banner: own ? `Già in dispensa: ${fmtQ(own.qty, own.unit)}. Se salvi come nuovo, ti chiedo se sommare.` : 'Dati ricordati da una scansione precedente. Controlla e indica quanto ne hai.' };
+  }
+  const empty = { barcode: code, unit: 'confezioni', qty: 1, cat: 'dispensa' };
+  let res;
+  try {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 9000);
+    res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,quantity,product_quantity,product_quantity_unit,categories_tags`, { signal: ac.signal });
+    clearTimeout(to);
+    if (!res.ok) throw new Error('http');
+    res = await res.json();
+  } catch (e) {
+    return { ...empty, banner: 'Non riesco a cercare il prodotto (serve la connessione). Compila a mano: il codice è già inserito.' };
+  }
+  if (!res || res.status !== 1 || !res.product || !res.product.product_name) return { ...empty, banner: 'Prodotto non trovato nel database Open Food Facts. Compila a mano: il codice è già inserito.' };
+  const p = res.product, name = String(p.product_name).slice(0, 80), pack = packFrom(p), fid = guessFid(name);
+  return { barcode: code, name, brand: String(p.brands || '').split(',')[0].trim().slice(0, 60), pack, unit: pack ? pack.u : 'confezioni', qty: pack ? pack.c : 1,
+    cat: guessCat(`${(p.categories_tags || []).join(' ')} ${name}`), fid, fidHint: !!fid, banner: 'Dati da Open Food Facts: possono essere incompleti. Controlla e indica quante confezioni hai.' };
+}
+
+/* ---- gestori ---- */
+Object.assign(A, {
+  alimv(el) { ui.alimView = el.dataset.v; render(true); },
+  pkfilter(el) { ui.pf = el.dataset.v; render(true); },
+  pkadd() {
+    openAsk('pkadd', `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pat"><h2 id="pat">Aggiungi prodotto</h2>
+      <div class="sheet-btns one"><button class="btn solid" data-act="pkscan">Scansiona il codice a barre</button><button class="btn" data-act="pkmanual">Inserimento manuale</button><button class="btn" data-act="swclose">Annulla</button></div></div>`);
+  },
+  pkmanual() { closeAsk(); openPk({ unit: 'g', cat: 'dispensa' }, true); },
+  pkscan() { closeAsk(); scanSheet(); },
+  scclose() { stopScan(); closeAsk(); },
+  sccode() { gotCode($('#sc-code').value); },
+  pkedit(el) { const p = pantryItem(el.dataset.id); if (p) openPk({ ...p }, false); },
+  pkcancel() { closeAsk(); },
+  pksave() {
+    const d = readPk();
+    if (!d.name) return toast('Scrivi il nome del prodotto');
+    if (d.qty == null || d.qty < 0) return toast('Indica la quantità disponibile');
+    if (d.fid && !D.food[d.fid]) d.fid = '';
+    snapUndo();
+    if (ui.pkEdit) {
+      const p = pantryItem(ui.pkEdit); if (!p) return closeAsk();
+      Object.assign(p, cleanPantry({ ...p, ...d, id: p.id })); rememberBarcode(p);
+    } else {
+      const dup = d.barcode && S.pantry.find(p => p.barcode === d.barcode);
+      if (dup && confirm(`Hai già "${dup.name}" in dispensa (${fmtQ(dup.qty, dup.unit)}). Sommare la quantità a quello esistente?`) && mergeQty(dup, d.qty, d.unit)) {
+        if (d.exp && (!dup.exp || d.exp < dup.exp)) dup.exp = d.exp;
+      } else { const p = cleanPantry({ ...d, id: uid() }); S.pantry.push(p); rememberBarcode(p); }
+    }
+    save(); closeAsk(); render(true); toast('Dispensa aggiornata', 'Annulla');
+  },
+  pkdel() {
+    const p = pantryItem(ui.pkEdit); if (!p) return closeAsk();
+    if (!confirm(`Eliminare "${p.name}" dalla dispensa?`)) return;
+    snapUndo(); S.pantry = S.pantry.filter(x => x.id !== p.id); save(); closeAsk(); render(true); toast('Prodotto eliminato', 'Annulla');
+  },
+  pkcons(el) {
+    const p = pantryItem(el.dataset.id); if (!p) return;
+    ui.consId = p.id;
+    openAsk('cons', `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cst"><h2 id="cst">Ho consumato</h2><p class="sub tight">${esc(p.name)}: in dispensa ${esc(fmtQ(p.qty, p.unit))}</p>
+      <div class="inline"><label class="field"><input id="cs-qty" inputmode="decimal" placeholder="Quanto" aria-label="Quantità consumata"><span>${esc(p.unit)}</span></label></div>
+      <div class="sheet-btns"><button class="btn solid" data-act="conssave">Sottrai</button><button class="btn" data-act="consall">Finito</button><button class="btn" data-act="swclose">Annulla</button></div></div>`);
+  },
+  conssave() {
+    const p = pantryItem(ui.consId), q = num($('#cs-qty').value); if (!p) return closeAsk();
+    if (q == null || q <= 0) return toast('Indica la quantità consumata');
+    snapUndo(); p.qty = Math.max(0, Math.round((p.qty - q) * 1000) / 1000); save(); closeAsk(); render(true);
+    toast(p.qty <= 0 ? `${p.name}: esaurito` : `${p.name}: restano ${fmtQ(p.qty, p.unit)}`, 'Annulla');
+  },
+  consall() { const p = pantryItem(ui.consId); if (!p) return closeAsk(); snapUndo(); p.qty = 0; save(); closeAsk(); render(true); toast(`${p.name}: esaurito`, 'Annulla'); },
+  /* lista */
+  sxpre(el) {
+    const t = todayKey(), v = el.dataset.v, sx = S.shopx;
+    sx.from = t; sx.to = v === 'oggi' ? t : v === 'sett' ? addDays(t, 6 - wdIndex(fromKey(t))) : addDays(t, +v - 1);
+    sx.checked = {}; save(); render(true);
+  },
+  sskip(el) { const sx = S.shopx; if (sx.skip[el.dataset.id]) delete sx.skip[el.dataset.id]; else sx.skip[el.dataset.id] = true; save(); render(true); },
+  sqty(el) {
+    const r = shopRows().find(x => x.fid === el.dataset.id); if (!r) return;
+    ui.sqFid = r.fid; ui.sqPz = !(r.t.g || !r.t.pz);
+    openAsk('sqty', `<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sqt"><h2 id="sqt">${esc(r.name)}</h2><p class="sub tight">Da comprare ora: ${buyText(r)}. Serve ${needText(r)}, in casa ${haveText(r)}.</p>
+      <div class="inline"><label class="field"><input id="sq-qty" inputmode="decimal" value="${fmtN(ui.sqPz ? r.buyPz : Math.round(r.buyG))}" aria-label="Quantità da comprare"><span>${ui.sqPz ? 'pz' : 'g'}</span></label></div>
+      <div class="sheet-btns"><button class="btn solid" data-act="sqsave">Salva</button><button class="btn" data-act="sqreset">Ricalcola</button><button class="btn" data-act="swclose">Annulla</button></div></div>`);
+  },
+  sqsave() { const q = num($('#sq-qty').value); if (q == null || q < 0) return toast('Quantità non valida'); S.shopx.qty[ui.sqFid] = q; save(); closeAsk(); render(true); },
+  sqreset() { delete S.shopx.qty[ui.sqFid]; save(); closeAsk(); render(true); },
+  sbuy(el) {
+    const sx = S.shopx, fid = el.dataset.id;
+    if (sx.checked[fid]) { delete sx.checked[fid]; save(); render(true); return; }
+    const r = shopRows().find(x => x.fid === fid); if (!r) return;
+    const pz = !(r.t.g || !r.t.pz), qty = pz ? r.buyPz : Math.round(r.buyG);
+    ui.buy = { fid, name: r.name, cat: r.cat, text: buyText(r), pz };
+    const ex = S.pantry.filter(p => p.fid === fid);
+    openAsk('buy', `<div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="byt"><h2 id="byt">Preso: ${esc(r.name)}</h2>
+      <p class="sub tight">Vuoi metterlo in dispensa? Indica quanto ne hai preso davvero e la scadenza. Le scorte cambiano solo dopo la tua conferma.</p>
+      <div class="inline"><label class="field"><input id="by-qty" inputmode="decimal" value="${qty > 0 ? fmtN(qty) : ''}" placeholder="Quantità" aria-label="Quantità presa"><span></span></label><select id="by-unit" aria-label="Unità">${unitOpts(pz ? 'pezzi' : 'g')}</select></div>
+      <label class="sel"><span>Scadenza (facoltativa)</span><input id="by-exp" type="date"></label>
+      ${ex.length ? `<label class="sel"><span>Dove lo aggiungo?</span><select id="by-to"><option value="">Come nuovo prodotto</option>${ex.map(p => `<option value="${p.id}">Somma a: ${esc(p.name)} (${esc(fmtQ(p.qty, p.unit))})</option>`).join('')}</select></label>` : ''}
+      <div class="sheet-btns"><button class="btn solid" data-act="bysave">Metti in dispensa</button><button class="btn" data-act="byonly">Solo spunta</button><button class="btn" data-act="swclose">Annulla</button></div></div>`);
+  },
+  bysave() {
+    const b = ui.buy, q = num($('#by-qty').value), u = $('#by-unit').value, exp = $('#by-exp').value, to = $('#by-to') ? $('#by-to').value : '';
+    if (q == null || q <= 0) return toast('Indica la quantità presa, oppure usa "Solo spunta"');
+    snapUndo();
+    const p = to ? pantryItem(to) : null;
+    if (p && mergeQty(p, q, u)) { if (exp && (!p.exp || exp < p.exp)) p.exp = exp; }
+    else { if (p) toast('Unità diverse: lo aggiungo come nuovo prodotto'); S.pantry.push(cleanPantry({ id: uid(), name: b.name, qty: q, unit: u, cat: b.cat, exp, fid: b.fid })); }
+    S.shopx.checked[b.fid] = { name: b.name, text: fmtQ(q, u) }; save(); closeAsk(); render(true); toast('Messo in dispensa', 'Annulla');
+  },
+  byonly() { const b = ui.buy; S.shopx.checked[b.fid] = { name: b.name, text: b.text }; save(); closeAsk(); render(true); },
+  smadd() {
+    const name = $('#sm-name').value.trim(), q = num($('#sm-qty').value), u = $('#sm-unit').value;
+    if (!name) return toast('Scrivi cosa aggiungere');
+    const n = normTxt(name);
+    if (S.shopx.manual.some(m => normTxt(m.name) === n) || shopRows().some(r => normTxt(r.name) === n && !r.covered)) return toast(`"${name}" è già in lista`);
+    S.shopx.manual.push({ id: uid(), name: name.slice(0, 60), qty: q > 0 ? q : null, unit: u, done: false }); save(); render(true);
+  },
+  smdone(el) { const m = S.shopx.manual.find(x => x.id === el.dataset.id); if (m) { m.done = !m.done; save(); render(true); } },
+  smdel(el) { S.shopx.manual = S.shopx.manual.filter(x => x.id !== el.dataset.id); save(); render(true); },
+  sclear() { S.shopx.checked = {}; S.shopx.manual.forEach(m => { m.done = false; }); save(); render(true); },
+  scopy() {
+    const rows = shopRows().filter(r => !r.covered && !S.shopx.skip[r.fid] && !S.shopx.checked[r.fid]), [f, t] = shopRange();
+    const lines = [`Lista della spesa (${dtext(f)} – ${dtext(t)})`];
+    D.cats.forEach(([cid, l]) => { const it = rows.filter(r => r.cat === cid); if (it.length) { lines.push('', l); it.forEach(r => lines.push(`- ${r.name}: ${buyText(r)}`)); } });
+    const man = S.shopx.manual.filter(m => !m.done); if (man.length) { lines.push('', 'Aggiunti a mano'); man.forEach(m => lines.push(`- ${m.name}${m.qty ? ': ' + fmtQ(m.qty, m.unit) : ''}`)); }
+    copyText(lines.join('\n'), 'Lista copiata');
+  },
+  /* dieta */
+  deedit() { ui.dietEdit = true; ui.deType = ui.dietView; render(false); },
+  deback() { ui.dietEdit = false; render(false); },
+  detype(el) { ui.deType = el.dataset.v; render(true); },
+  madd() { ensureCustom(); D.diet[ui.deType].meals.push({ id: 'm' + uid(), name: 'Nuovo pasto', time: '', items: [] }); save(); render(true); },
+  mdel(el) {
+    ensureCustom(); const dd = D.diet[ui.deType], m = dd.meals[+el.dataset.mi];
+    if (!m || !confirm(`Eliminare il pasto "${m.name}"?`)) return;
+    snapUndo(); dd.meals.splice(+el.dataset.mi, 1); save(); render(true); toast('Pasto eliminato', 'Annulla');
+  },
+  diadd(el) {
+    ensureCustom(); const m = D.diet[ui.deType].meals[+el.dataset.mi]; if (!m) return;
+    m.items.push({ id: 'i' + uid(), food: Object.keys(D.food).sort((a, b) => D.food[a].name.localeCompare(D.food[b].name, 'it'))[0], g: 100 }); save(); render(true);
+  },
+  didel(el) { const [dd, mi, ii] = dedit(el); snapUndo(); dd.meals[mi].items.splice(ii, 1); save(); render(true); toast('Alimento tolto', 'Annulla'); },
+  dialtdel(el) {
+    const [dd, mi, ii] = dedit(el), it = dd.meals[mi].items[ii]; if (!it.choices) return;
+    it.choices.splice(+el.dataset.ai, 1);
+    if (it.choices.length === 1) { it.food = it.choices[0]; delete it.choices; }
+    save(); render(true);
+  },
+  derestore() {
+    if (!confirm('Ripristinare la dieta originale? Perdi le modifiche alla dieta (dispensa e lista restano).')) return;
+    snapUndo(); S.dietCustom = null; D.diet = DIET0; save(); render(true); toast('Dieta originale ripristinata', 'Annulla');
+  },
+  foodnew() { foodSheet(null); },
+  foodsave() {
+    const name = $('#fd-name').value.trim(), cat = $('#fd-cat').value;
+    if (!name) return toast("Scrivi il nome dell'alimento");
+    const ex = Object.keys(D.food).find(f => normTxt(D.food[f].name) === normTxt(name));
+    const fid = ex || 'c' + uid();
+    if (!ex) { S.foodCustom[fid] = { name: name.slice(0, 60), cat }; D.food[fid] = { name: name.slice(0, 60), cat }; customFoodIds.push(fid); }
+    const c = ui.foodCtx;
+    if (c) { const it = D.diet[c.t].meals[c.mi].items[c.ii]; if (it.choices) it.choices[0] = fid; else it.food = fid; }
+    save(); closeAsk(); render(true); toast(ex ? 'Alimento già presente: usato quello' : 'Alimento aggiunto');
+  }
+});
+Object.assign(C, {
+  pkcat(el) { ui.pc = el.value; render(true); },
+  sxfrom(el) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { S.shopx.from = el.value; if (S.shopx.to < el.value) S.shopx.to = el.value; S.shopx.checked = {}; save(); render(true); } },
+  sxto(el) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { S.shopx.to = el.value; if (S.shopx.from > el.value) S.shopx.from = el.value; S.shopx.checked = {}; save(); render(true); } },
+  scphoto(el) { const f = el.files && el.files[0]; if (f) decodePhoto(f); el.value = ''; },
+  dm(el) {
+    ensureCustom(); const m = D.diet[ui.deType].meals[+el.dataset.mi], f = el.dataset.f; if (!m) return;
+    if (f === 'name') m.name = el.value.trim() || 'Pasto'; else if (f === 'time') m.time = el.value.trim(); else if (f === 'note') { const v = el.value.trim(); if (v) m.note = v; else delete m.note; }
+    save();
+  },
+  di(el) {
+    const f = el.dataset.f, t = ui.deType;
+    if (f === 'food' && el.value === '__new') { foodSheet({ t, mi: +el.dataset.mi, ii: +el.dataset.ii }); render(true); return; }
+    const [dd, mi, ii] = dedit(el), it = dd.meals[mi].items[ii];
+    if (f === 'food') { if (it.choices) it.choices[0] = el.value; else it.food = el.value; }
+    else if (f === 'g') { const g = num(el.value); if (g == null || g < 0) { toast('Quantità non valida'); render(true); return; } it.g = Math.round(g * 10) / 10; }
+    save(); render(true);
+  },
+  dialt(el) {
+    if (!el.value) return;
+    const [dd, mi, ii] = dedit(el), it = dd.meals[mi].items[ii], v = el.value;
+    if (it.choices) { if (!it.choices.includes(v)) it.choices.push(v); } else if (it.food !== v) { it.choices = [it.food, v]; delete it.food; }
+    save(); render(true);
+  }
+});
+Object.assign(I, {
+  pksearch(el) { ui.pq = el.value; const r = $('#pklist'); if (r) r.innerHTML = pkRows(); },
+  pkpack() {
+    const n = num($('#pk-n').value), c = num($('#pk-c').value);
+    if (n > 0 && c > 0) { $('#pk-qty').value = fmtN(Math.round(n * c * 100) / 100); }
+  }
+});
+function csvPantry() {
+  const rows = S.pantry.map(p => [p.name, p.brand, p.qty, p.unit, catLabel(p.cat), p.exp ? itDate(p.exp) : '', foodName(p.fid), p.loc, p.barcode, p.note]);
+  return csvOut(['Prodotto', 'Marca', 'Quantità', 'Unità', 'Categoria', 'Scadenza', 'Alimento della dieta', 'Posizione', 'Codice a barre', 'Note'], rows);
+}
 
 /* ---------- avvio ---------- */
 render(false);

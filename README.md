@@ -63,5 +63,9 @@ Dispensa aggiornata in automatico dalla lista della spesa (con interruttore e an
 Carrello della spesa con scansione continua (aggiorna subito quello che manca, poi la dispensa a fine spesa), gruppi di alimenti (carne bianca e pesce, carne rossa, riso), caricamento della dieta da Word, testo o file, lista personalizzata della settimana.
 
 
+## 3.3
+Controllo di tutti i pulsanti, periodi della lista evidenziati, "Questo mese", schede nascondibili (Dati → Schede visibili), tasto Allenamento chiaro nei giorni di riposo.
+
+
 ## Piano
 Cosa c'è, cosa manca e la roadmap: vedi PIANO.md.

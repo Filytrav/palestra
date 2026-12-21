@@ -102,26 +102,31 @@ Strada fattibile solo da file (CSV di Strava, GPX/TCX, esportazione di Apple Sal
 
 ---
 
-## 4. Roadmap
+## 4. Roadmap (aggiornata il 21/12/2026)
 
-| Versione | Contenuto | Perché prima |
-|---|---|---|
-| **3.3** | A (primo avvio), B (valori nutrizionali), C1 (dati al sicuro), D (cosa mostrare), E (scadenze a fine spesa), I (test e tag) | Servono a chiunque la usi e riducono il rischio di perdere dati. |
-| **3.4** | F1 (consumo da pasto), F2 (meal prep), F4 (promemoria di scadenza) | Chiudono la specifica. |
-| **3.5** | F3 (calendario dei pasti) | Dipende da F1 e F2. |
-| **3.6** | H (sport), se deciso | Ancora da decidere. |
-| **4.0** | J (lingue, unità, accessibilità), C3 (sincronizzazione) | Solo se la app esce dall'uso personale. |
+| Versione | Contenuto |
+|---|---|
+| **3.3** (fatta) | Controllo interfaccia, periodi evidenziati, schede nascondibili, collegamento alla lista intelligente |
+| **3.4** | Primo avvio per chiunque (dieta vuota), valori nutrizionali per alimenti personalizzati, scadenze suggerite per categoria e passo "scadenze" a fine spesa, backup migliorato |
+| **3.5** | Sincronizzazione tra dispositivi (Firebase Auth + Firestore, piano gratuito) e modalità PC (barra laterale, colonne larghe). Guida per creare il progetto Firebase |
+| **3.6** | Fase 3: consumo da pasto, meal prep, calendario dei pasti, promemoria di scadenza |
+| **3.7** | Import sport: Strava (CSV/GPX) per le corse, Apple Salute (export.xml) per gli altri allenamenti; poi automazione (Cloudflare Worker / Comandi) |
+| **4.0** | Lingue, unità, accessibilità, se la app esce dall'uso personale |
 
 ---
 
-## 5. Decisioni che servono da te
+## 5. Decisioni (prese il 21/12/2026)
 
-- **D1.** La app resta solo tua o la darai ad altri? (decide 4.0, la sincronizzazione e quanto lavoro mettere nel primo avvio)
-- **D2.** Ti serve usarla su più dispositivi (telefono e tablet)? (decide C3)
-- **D3.** Quando spunti un acquisto nella Lista: aggiornamento automatico della dispensa (oggi) o conferma ogni volta (come dice la specifica)? Si può lasciare l'interruttore e cambiare solo il valore iniziale.
-- **D4.** Strava, Apple Watch, o tutti e due? Quali sport? (decide H)
-- **D5.** Foto della scadenza: ti interessa? (decide G)
-- **D6.** Vuoi poter nascondere le schede che non usi? (decide D)
+- **D1.** La app resta tua; forse la proverà qualche amico. Account separati per utente nella sincronizzazione.
+- **D2.** Sì, più dispositivi, anche PC con schermo grande per guardare i dati → sincronizzazione + modalità PC.
+- **D3.** Aggiornamento automatico della dispensa dalla lista: confermato (con interruttore e annulla).
+- **D4.** Strava e Apple Watch: corse da Strava, tutti gli altri allenamenti da Apple Watch.
+- **D5.** La scadenza non si legge dal codice a barre (EAN/UPC identifica solo il prodotto, non il lotto). Si useranno durate suggerite per categoria dalla data d'acquisto, modificabili. Foto/OCR della data: bassa priorità.
+- **D6.** Schede nascondibili: sì (fatto in 3.3).
+
+### Trovato nella revisione dell'interfaccia
+- Esistono due liste della spesa (Spesa semplice e Dispensa → Lista intelligente): da unire. In 3.3 c'è solo un collegamento.
+- La scheda "Dispensa" in basso apriva "Alimentazione": ora si chiama Dispensa.
 
 ---
 

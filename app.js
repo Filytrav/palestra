@@ -4,7 +4,7 @@
 const D = window.APP_DATA;
 const VZ = window.VZ;
 const KEY = 'palestra.v1';      // stessa chiave delle versioni precedenti: i dati si conservano
-const VERSION = '3.2';
+const VERSION = '3.3';
 
 /* ---------- utilità ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -126,6 +126,8 @@ function migrate(s) {
   s.shopx.manual = (Array.isArray(s.shopx.manual) ? s.shopx.manual : []).filter(m => m && m.id && m.name);
   s.shopx.extra = (Array.isArray(s.shopx.extra) ? s.shopx.extra : []).filter(e => e && e.id && typeof e.fid === 'string' && +e.g > 0).map(e => ({ id: String(e.id), fid: e.fid, g: +e.g }));
   s.shopx.only = !!s.shopx.only;
+  s.settings.hide = Object.assign({ scheda: false, dieta: false, spesa: false, alim: false }, s.settings.hide && typeof s.settings.hide === 'object' ? s.settings.hide : {});
+  Object.keys(s.settings.hide).forEach(k => { s.settings.hide[k] = !!s.settings.hide[k]; });
   applyCustom(s);
   s.shop = Object.assign({ bought: {}, have: {} }, s.shop);
   s.shop.bought ||= {}; s.shop.have ||= {};
@@ -449,7 +451,7 @@ function renderHome() {
   const wp = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
   const mp = Math.round(mdone / meals.length * 100);
 
-  const work = `<button class="big-btn" data-act="open" data-v="workout"${train ? '' : ' disabled'} aria-label="Allenamento">
+  const work = `<button class="big-btn" data-act="open" data-v="workout"${train ? '' : ' aria-disabled="true" data-rest="1"'} aria-label="Allenamento">
       <div class="big-top"><span class="big-ico">${svg(ICON.dumbbell)}</span>${svg(ICON.go, 'big-go')}</div>
       <div><h2>Allenamento</h2>
         <p>${train ? (pr.total ? `${esc(w.name)}, ${pr.done} di ${pr.total} serie` : isFree(w) ? 'Allenamento libero: aggiungi gli esercizi' : `${esc(w.name)}: la scheda è vuota`) : `Oggi è riposo${nx ? `. Prossimo allenamento: ${nx}` : ''}`}</p>
@@ -700,6 +702,7 @@ function renderSpesa() {
       <p class="sub">${nTrain} ${nTrain === 1 ? 'giorno' : 'giorni'} di allenamento e ${nRest} di riposo nella settimana.</p></header>
     <div class="week" role="group" aria-label="Settimana">${week}</div>
     <p class="legend">Tocca un giorno per cambiarlo: A allenamento, R riposo, il trattino lo esclude dalla spesa.</p>
+    <section class="card"><p class="sub tight">Questa è la lista semplice: non conosce la dispensa. Per comprare solo quello che manca e usare il carrello con la scansione dei prodotti, apri la lista intelligente.</p><div class="btns"><button class="btn solid" data-act="openlista">Apri la lista intelligente</button></div></section>
     ${toBuy.map(c => `<section class="shop"><h2>${c.label}</h2><ul class="list">${c.items.map(g => row(g, false)).join('')}</ul></section>`).join('')}
     ${have.length ? `<section class="shop"><h2>Già in casa</h2><ul class="list">${have.map(g => row(g, true)).join('')}</ul></section>` : ''}
     <div class="btns"><button class="btn solid" data-act="copy">Copia la lista</button><button class="btn" data-act="clearbought">Azzera le spunte</button></div>
@@ -1557,7 +1560,8 @@ function render(keep) {
   }
   $('#app').innerHTML = screens[ui.tab]();
   document.body.dataset.view = ui.tab === 'oggi' ? (ui.focus && ui.view === 'workout' ? 'focus' : ui.view) : ui.tab;
-  $$('.tabbar button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'));
+  $$('.tabbar button').forEach(b => { b.setAttribute('aria-current', b.dataset.tab === ui.tab ? 'page' : 'false'); b.hidden = !!S.settings.hide[b.dataset.tab] && b.dataset.tab !== ui.tab; });
+  const nt = $$('.tabbar button').filter(b => !b.hidden).length; $('.tabbar').style.gridTemplateColumns = `repeat(${nt}, minmax(0, 1fr))`;
   try { window.scrollTo(0, keep ? y : 0); } catch (e) { /* ambienti senza scroll */ }
   keepAwake(ui.tab === 'oggi' && ui.view === 'workout');
 }
@@ -1674,7 +1678,7 @@ const A = {
     render(false);
     try { if (history.state && history.state.v) history.back(); } catch (e) { /* niente */ }
   },
-  open(el) { go(el.dataset.v); },
+  open(el) { if (el.dataset.rest) return toast('Oggi è riposo. Per allenarti scegli "Allenamento" qui sopra.'); go(el.dataset.v); },
   type(el) { const d = dayRec(todayKey()); d.type = el.dataset.v; save(); render(true); },
   wid(el) { dayRec(todayKey()).wid = el.dataset.id; save(); render(true); },
   variant(el) { dayRec(todayKey()).variant[el.dataset.ex] = el.dataset.v; save(); render(true); },
@@ -2894,10 +2898,16 @@ function secInfo() {
     <p class="sub tight">Se su Safari vedi una versione vecchia, controlla gli aggiornamenti.</p>
     <div class="btns"><button class="btn" data-act="forceupd">Controlla aggiornamenti</button><button class="btn" data-act="tutor">Rivedi il tutorial</button></div>`);
 }
+const TAB_OPTS = [['scheda', 'Scheda', 'Gli esercizi e le schede di allenamento'], ['dieta', 'Dieta', 'I pasti del giorno'], ['spesa', 'Spesa', 'La lista della spesa semplice'], ['alim', 'Dispensa', 'Dispensa, lista intelligente e scadenze']];
+function secSchede() {
+  return setCard(`<p class="sub tight">Nascondi le schede che non usi: spariscono dalla barra in basso. Oggi e Storico restano sempre. I dati non si cancellano e dalla Home si raggiungono lo stesso.</p>
+    ${TAB_OPTS.map(([id, l, d]) => `<label class="setting"><span>${l}<small class="sub">${d}</small></span><select data-chg="hidetab" data-t="${id}" aria-label="${l}"><option value="1"${S.settings.hide[id] ? '' : ' selected'}>Visibile</option><option value="0"${S.settings.hide[id] ? ' selected' : ''}>Nascosta</option></select></label>`).join('')}`);
+}
 const SET_SECS = [
   ['aspetto', 'Aspetto', () => `${THEME_NAMES[S.settings.theme]} · settimana ${WEEK_LABELS[S.settings.look.week].toLowerCase()}`, secAspetto],
   ['allenamento', 'Allenamento', () => `Recupero ${recText(S.settings.rest)} · suono ${S.settings.sound ? 'attivo' : 'spento'}`, secAllenamento],
   ['obiettivi', 'Obiettivi e pesata', () => { const g = S.settings.goals; return [g.sessions ? `${g.sessions} sedute` : 'sedute come da piano', g.protein ? `${g.protein} g proteine` : ''].filter(Boolean).join(' · '); }, secObiettivi],
+  ['schede', 'Schede visibili', () => { const n = TAB_OPTS.filter(o => S.settings.hide[o[0]]).length; return n ? `${n} nascost${n === 1 ? 'a' : 'e'}` : 'Tutte visibili'; }, secSchede],
   ['promemoria', 'Promemoria', () => { const r = S.settings.rem, n = ['trainOn', 'weighOn', 'creaOn', 'mealsOn'].filter(f => r[f]).length; return `${n} attiv${n === 1 ? 'o' : 'i'}, per il Calendario`; }, secPromemoria],
   ['excel', 'Esporta in Excel', () => 'Serie, peso e misure, pasti', secExcel],
   ['backup', 'Backup e dati', () => S.settings.lastBackup ? `Ultimo backup: ${longDate(S.settings.lastBackup)}` : 'Nessun backup salvato', secBackup],
@@ -3016,6 +3026,12 @@ function needForRange(from, to) {
   }
   S.shopx.extra.forEach(e => addFood(e.fid, e.g, 0, false, 'req'));
   return tot;
+}
+function presetEnd(v, t) {
+  if (v === 'oggi') return t;
+  if (v === 'sett') return addDays(t, 6 - wdIndex(fromKey(t)));
+  if (v === 'mese') { const d = fromKey(t); return keyOf(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
+  return addDays(t, +v - 1);
 }
 function shopRange() {
   const sx = S.shopx, t = todayKey();
@@ -3212,10 +3228,11 @@ function renderLista() {
   const groups = D.cats.map(([cid, l]) => ({ l, items: todo.filter(r => r.cat === cid) })).filter(g => g.items.length);
   const man = sx.manual;
   const nBuy = todo.length + man.filter(m => !m.done).length;
-  const pre = (v, l) => `<button class="chip" data-act="sxpre" data-v="${v}">${l}</button>`;
+  const t0 = todayKey(), pto = presetEnd, cur = (sx.pre && from === t0 && to === pto(sx.pre, t0)) ? sx.pre : ['oggi', '3', '7', 'sett', 'mese'].find(v => from === t0 && to === pto(v, t0));
+  const pre = (v, l) => `<button class="chip${cur === v ? ' on' : ''}" data-act="sxpre" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`;
   return `${renderCart()}<section class="card"><h2>Periodo</h2>
       <div class="inline"><label class="sel"><span>Dal</span><input type="date" data-chg="sxfrom" value="${from}"></label><label class="sel"><span>Al</span><input type="date" data-chg="sxto" value="${to}"></label></div>
-      <div class="chips">${pre('oggi', 'Oggi')}${pre('3', '3 giorni')}${pre('7', '7 giorni')}${pre('sett', 'Fino a domenica')}</div>
+      <div class="chips">${pre('oggi', 'Oggi')}${pre('3', '3 giorni')}${pre('7', '7 giorni')}${pre('sett', 'Questa settimana')}${pre('mese', 'Questo mese')}</div>
       <p class="sub tight">${nBuy ? `Da comprare: ${nBuy} ${nBuy === 1 ? 'articolo' : 'articoli'}.` : 'Non devi comprare niente per questo periodo.'} Quantità = serve − in dispensa − carrello. Carne bianca e pesce non grasso contano insieme: compri quello che vuoi.</p></section>
     ${groups.map(g => `<section class="shop"><h2>${g.l}</h2><ul class="list shopx">${g.items.map(rowHtml).join('')}</ul></section>`).join('')}
     ${renderExtra()}
@@ -3233,7 +3250,7 @@ function renderLista() {
 function renderAlim() {
   const v = ui.alimView, b = (id, l) => `<button class="${v === id ? 'on' : ''}" data-act="alimv" data-v="${id}" aria-pressed="${v === id}">${l}</button>`;
   const body = v === 'lista' ? renderLista() : v === 'scad' ? renderScadenze() : renderDispensa();
-  return `<div class="alim"><header class="top"><h1>Alimentazione</h1><p class="sub">Dispensa, lista della spesa intelligente e scadenze.</p></header>
+  return `<div class="alim"><header class="top"><h1>Dispensa</h1><p class="sub">Scorte, lista della spesa intelligente e scadenze.</p></header>
     <div class="seg three" role="group" aria-label="Sezioni">${b('dispensa', 'Dispensa')}${b('lista', 'Lista')}${b('scad', 'Scadenze')}</div>${body}</div>`;
 }
 screens.alim = renderAlim;
@@ -3461,6 +3478,7 @@ async function lookupProduct(code) {
 
 /* ---- gestori ---- */
 Object.assign(A, {
+  openlista() { ui.tab = 'alim'; ui.alimView = 'lista'; render(false); },
   alimv(el) { ui.alimView = el.dataset.v; render(true); },
   pkfilter(el) { ui.pf = el.dataset.v; render(true); },
   pkadd() {
@@ -3523,7 +3541,7 @@ Object.assign(A, {
   /* lista */
   sxpre(el) {
     const t = todayKey(), v = el.dataset.v, sx = S.shopx;
-    sx.from = t; sx.to = v === 'oggi' ? t : v === 'sett' ? addDays(t, 6 - wdIndex(fromKey(t))) : addDays(t, +v - 1);
+    sx.from = t; sx.to = presetEnd(v, t); sx.pre = v;
     sx.checked = {}; save(); render(true);
   },
   sskip(el) {
@@ -3679,6 +3697,7 @@ Object.assign(A, {
 Object.assign(C, {
   pkcat(el) { ui.pc = el.value; render(true); },
   sxonly(el) { S.shopx.only = !!el.checked; save(); render(true); },
+  hidetab(el) { S.settings.hide[el.dataset.t] = el.value === '0'; save(); render(true); },
   autopantry(el) { S.settings.autoPantry = !!el.checked; save(); render(true); },
   sxfrom(el) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { S.shopx.from = el.value; if (S.shopx.to < el.value) S.shopx.to = el.value; S.shopx.checked = {}; save(); render(true); } },
   sxto(el) { if (/^\d{4}-\d{2}-\d{2}$/.test(el.value)) { S.shopx.to = el.value; if (S.shopx.from > el.value) S.shopx.from = el.value; S.shopx.checked = {}; save(); render(true); } },

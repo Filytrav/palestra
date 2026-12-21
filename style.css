@@ -1,4 +1,4 @@
-/* Palestra 3.2
+/* Palestra 3.3
    Il layout riprende l'anteprima della home (tema Apple-like): data, selettore Allenamento/Riposo,
    scheda riepilogo con punteggio, esercizi con bordo colorato, pasti a righe e barra in basso.
    I colori cambiano con il tema scelto in Storico, Dati (apple, dark, sport). */
@@ -152,7 +152,7 @@ button { cursor: pointer; }
   border: 1px solid var(--line); background: var(--hero); border-radius: 24px; padding: 16px 18px; box-shadow: var(--shadow);
   font: inherit; color: var(--ink);
 }
-.big-btn[disabled] { opacity: .55; cursor: default; }
+.big-btn[disabled], .big-btn[aria-disabled="true"] { opacity: .55; cursor: default; }
 .big-top { display: flex; align-items: center; justify-content: space-between; }
 .big-ico { width: 46px; height: 46px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
 .big-ico svg { width: 24px; height: 24px; fill: none; stroke: var(--on-accent); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
@@ -924,3 +924,10 @@ body.shape-piatte .big-btn { border: 0; background: var(--accsoft); }
 .dprev { border-top: 1px solid var(--line, rgba(128,128,128,.25)); padding-top: 10px; margin-top: 10px; }
 .dprev .sub { margin: 4px 0; }
 #dp-text { min-height: 160px; }
+
+/* 3.3: schede nascondibili, barra in basso su schermi larghi */
+.tabbar button[hidden] { display: none; }
+.setting small.sub { display: block; font-weight: 500; margin-top: 2px; }
+@media (min-width: 700px) {
+  .tabbar { left: 50%; right: auto; width: min(560px, 100%); transform: translateX(-50%); border-radius: 18px 18px 0 0; }
+}

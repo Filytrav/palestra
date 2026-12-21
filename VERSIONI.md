@@ -3,7 +3,19 @@
 > **Nota: ad ogni aggiornamento della app, aggiornare questo file.**
 > Aggiungi in cima una nuova sezione con numero di versione, data e l'elenco di cosa è stato aggiunto, cambiato o corretto. Le versioni più recenti stanno in alto.
 
-Versione attuale: **3.2**
+Versione attuale: **3.3**
+
+## Versione 3.3 (21/12/2026)
+
+Rifinitura dell'interfaccia dopo un controllo di tutti i pulsanti (450 prove, nessun errore).
+
+- **Corretto:** nella Lista della spesa i pulsanti del periodo (Oggi, 3 giorni, 7 giorni, Questa settimana, Questo mese) ora mostrano quello selezionato.
+- **Nuovo:** periodo "Questo mese" (fino a fine mese). "Fino a domenica" si chiama ora "Questa settimana".
+- **Nuovo:** Dati → *Schede visibili*: puoi nascondere Scheda, Dieta, Spesa e Dispensa dalla barra in basso. I dati restano e si raggiungono dalla Home. Oggi e Storico restano sempre.
+- **Nuovo:** nella vecchia Spesa c'è un collegamento alla lista intelligente (che conosce dispensa e carrello).
+- **Migliorato:** il tasto Allenamento nei giorni di riposo non è più "morto": spiega perché non parte.
+- **Migliorato:** la sezione si chiama Dispensa, come la scheda in basso.
+- **Migliorato:** su schermi larghi (PC) la barra in basso non si allarga più su tutto lo schermo.
 
 ---
 

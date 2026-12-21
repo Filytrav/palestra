@@ -101,7 +101,7 @@ Correzione
 
 ## Punti aperti
 
-Idee valutate e non ancora fatte. Quando decidiamo, si tolgono da qui.
+Idee valutate e non ancora fatte. Quando decidiamo, si tolgono da qui. Il piano completo, con la roadmap, è in PIANO.md.
 
 - **Import di corse, camminate e altri sport (Strava, Apple Fitness)** — da decidere (13/11/2026).
   - Un collegamento automatico non è possibile: Strava richiede un accesso con un segreto che su un sito statico (GitHub Pages) non si può nascondere, e l'app Salute di Apple non è raggiungibile dal browser.

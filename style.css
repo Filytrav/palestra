@@ -1,4 +1,4 @@
-/* Palestra 3.0
+/* Palestra 3.2
    Il layout riprende l'anteprima della home (tema Apple-like): data, selettore Allenamento/Riposo,
    scheda riepilogo con punteggio, esercizi con bordo colorato, pasti a righe e barra in basso.
    I colori cambiano con il tema scelto in Storico, Dati (apple, dark, sport). */
@@ -898,7 +898,7 @@ body.shape-piatte .big-btn { border: 0; background: var(--accsoft); }
 .pkpack span:not(.field span) { font-weight: 800; }
 
 .alim input:not([type=checkbox]):not([type=file]), .alim select, .dedit input:not([type=checkbox]), .dedit select,
-#pkask input, #pkask select, #buyask input, #buyask select, #consask input, #sqtyask input, #foodask input, #foodask select, #scanask input:not([type=file]) {
+#pkask input, #pkask select, #buyask input, #buyask select, #consask input, #sqtyask input, #foodask input, #foodask select, #scanask input:not([type=file]), #kbuyask input, #kbuyask select, #dprevask select {
   height: 44px; border-radius: 12px; border: 1px solid var(--field-line); background: var(--field); color: var(--ink); padding: 0 12px; font-size: 1rem; font-weight: 600; max-width: 100%; box-sizing: border-box; }
 .alim .dsearch, .alim input[type=search] { width: 100%; margin-bottom: 10px; }
 .alim .chipsel { height: 40px; }
@@ -915,4 +915,12 @@ body.shape-piatte .big-btn { border: 0; background: var(--accsoft); }
 .dedit .de-meal > .inline { gap: 8px; }
 .dedit .de-meal > input { width: 100%; margin-top: 8px; }
 .alim .inline .sel { flex: 1; min-width: 0; }
-.alim input[type=date], #pkask input[type=date], #buyask input[type=date] { min-width: 0; width: 100%; }
+.alim input[type=date], #pkask input[type=date], #buyask input[type=date], #kbuyask input[type=date] { min-width: 0; width: 100%; }
+#kbuyask .sel input, #kbuyask .sel select, #dprevask .sel select { width: 100%; }
+
+/* 3.2: carrello della spesa, gruppi, import dieta */
+.cart .pklist { margin-bottom: 10px; }
+.scart { font-weight: 600; }
+.dprev { border-top: 1px solid var(--line, rgba(128,128,128,.25)); padding-top: 10px; margin-top: 10px; }
+.dprev .sub { margin: 4px 0; }
+#dp-text { min-height: 160px; }

@@ -3,7 +3,36 @@
 > **Nota: ad ogni aggiornamento della app, aggiornare questo file.**
 > Aggiungi in cima una nuova sezione con numero di versione, data e l'elenco di cosa è stato aggiunto, cambiato o corretto. Le versioni più recenti stanno in alto.
 
-Versione attuale: **3.0**
+Versione attuale: **3.2**
+
+---
+
+## Versione 3.2 (21/12/2026)
+
+Spesa al supermercato, gruppi di alimenti, caricamento della dieta e lista personalizzata. Il resto della app resta com'era.
+
+- **Carrello della spesa**: in Alimentazione → Lista, "Scansiona prodotti" apre una scansione continua. Ogni prodotto scansionato va nel carrello e **scala subito "quello che manca"**; a fine spesa premi **"Ho finito la spesa"** e tutto passa in dispensa (si somma a quello che hai già dello stesso alimento). Prima di quel momento la dispensa non cambia.
+  - Dopo ogni scansione la app dice quanto ti manca ancora di quell'alimento ("Carne bianca e pesce non grasso: ti mancano ancora 800 g").
+  - Un prodotto già visto si aggiunge da solo, anche senza rete (ricordo codice, alimento e contenuto della confezione). Per un prodotto nuovo, se il nome corrisponde con sicurezza a un alimento della dieta e Open Food Facts dà il contenuto, viene aggiunto da solo; altrimenti si apre la scheda da completare e la scansione riparte.
+  - Lo stesso codice letto di continuo dalla fotocamera non viene contato due volte entro 3,5 secondi; per prenderne due, ri-scansionalo dopo. Dal carrello puoi toccare un prodotto per correggerlo, toglierlo, aggiungere a mano o svuotare tutto.
+- **Gruppi di alimenti**: **carne bianca e pesce non grasso** (pollo, tacchino, lonza, cosce, coniglio, merluzzo, spigola, orata, spada, tonno fresco, cernia, capone, dentice, calamari, polpo), **carne rossa e hamburger**, **riso** (basmati, integrale, normale). Nella lista contano insieme: se la dieta chiede 200 g di carne bianca o pesce e hai 300 g di pollo e 200 g di merluzzo, risulta coperto. Spuntando una riga di gruppo la app chiede quale alimento hai preso e quanto. Il dettaglio "in casa" mostra quanto hai di ciascuno.
+- **Carica la dieta**: in Dieta → Modifica la dieta → "Carica la dieta". Da file **Word (.docx)**, file di testo, oppure incollando il testo. Prima mostra cosa ha capito (pasti, orari, alimenti, kcal e macro, gruppi) e la dieta cambia solo se confermi; "Annulla" la ripristina. Gli alimenti non riconosciuti diventano alimenti nuovi. Si può anche **esportare la dieta** in un file e ricaricarla (backup o altro telefono).
+  - Formato atteso: un titolo per i giorni ("Giorni allenamento", "Giorni non allenamento"), i pasti con l'orario ("Colazione - ore: 09:30") e una riga per alimento con i grammi.
+- **Lista personalizzata**: in fondo alla Lista aggiungi alimenti e grammi in più al periodo scelto, oppure attiva "Usa solo la mia lista" per ignorare la dieta.
+- Migliorata la lettura dei dati da Open Food Facts (contenuto dalla confezione anche quando manca l'unità) e il riconoscimento dei nomi (olio, verdure, pollo, riso basmati…).
+
+Limiti
+- Non provata su un iPhone vero (fotocamera, scansione dal vivo): provata con una fotocamera simulata e il codice a barre di prova.
+- La lettura del .docx usa funzioni recenti del browser (Safari 16.4 o più nuovo); se non va, usa "Incolla il testo".
+- Il riconoscimento dei prodotti scansionati può sbagliare alimento: controlla il carrello. Prodotti senza contenuto noto (es. bottiglie in ml senza peso) aprono la scheda.
+
+---
+
+## Versione 3.1 (01/12/2026)
+
+- **Dispensa aggiornata in automatico dalla lista**: spuntando un articolo, viene aggiunto alla dispensa con la quantità da comprare (si somma alla scorta già collegata allo stesso alimento, o ne crea una nuova). Con "Ho già" la scorta viene portata a quanto serve per il periodo. Togliendo la spunta, o con "Rimetti in lista", la dispensa torna com'era; c'è anche "Annulla" nel messaggio.
+- In fondo alla Lista c'è l'interruttore "Aggiorna la dispensa in automatico": se lo spegni torna la conferma di prima, con quantità e scadenza.
+- Limite: in automatico la scadenza non c'è e le quantità sono quelle calcolate dalla lista (con "Ho già" è quanto serve, non quanto hai davvero): le correggi toccando il prodotto in Dispensa.
 
 ---
 

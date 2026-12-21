@@ -53,3 +53,11 @@ Stili della settimana e colori come nell'anteprima; Dati riordinato in sezioni.
 
 ## 3.0
 Alimentazione: dispensa, lista intelligente, scansione barcode (Open Food Facts + ZXing in `zxing.min.js`), dieta modificabile.
+
+
+## 3.1
+Dispensa aggiornata in automatico dalla lista della spesa (con interruttore e annulla).
+
+
+## 3.2
+Carrello della spesa con scansione continua (aggiorna subito quello che manca, poi la dispensa a fine spesa), gruppi di alimenti (carne bianca e pesce, carne rossa, riso), caricamento della dieta da Word, testo o file, lista personalizzata della settimana.
